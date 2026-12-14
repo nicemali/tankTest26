@@ -59,7 +59,19 @@ public class EnemyTankAI : MonoBehaviour
         if (move.sqrMagnitude < 0.01f) move = -position;
         move.Normalize();
 
-        if (Physics.SphereCast(position + Vector3.up * .35f, .48f, move, out RaycastHit block, .85f))
+        // SphereCastAll can report colliders belonging to this tank. Ignore our
+        // own hierarchy so the AI does not mistake its hull for a wall and reverse.
+        RaycastHit[] blocks = Physics.SphereCastAll(position + Vector3.up * .35f, .48f, move, .85f);
+        bool blocked = false;
+        foreach (RaycastHit hit in blocks)
+        {
+            if (hit.collider == null) continue;
+            Transform hitTransform = hit.collider.transform;
+            if (hitTransform == transform || hitTransform.IsChildOf(transform)) continue;
+            blocked = true;
+            break;
+        }
+        if (blocked)
         {
             move = Vector3.ProjectOnPlane(-move + Vector3.Cross(Vector3.up, move) * (Random.value > .5f ? 1f : -1f), Vector3.up).normalized;
             thinkTimer = 0f;
