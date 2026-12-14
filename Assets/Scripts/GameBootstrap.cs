@@ -8,6 +8,7 @@ public class GameBootstrap : MonoBehaviour
     public int PlayerLives { get; private set; } = 3;
     public int PlayerHealth { get; private set; } = 3;
     public int Score { get; private set; }
+    public int Level { get; private set; } = 1;
 
     private readonly List<EnemyTankAI> enemies = new List<EnemyTankAI>();
     private TankController player;
@@ -17,6 +18,8 @@ public class GameBootstrap : MonoBehaviour
     private bool paused;
     private bool gameOver;
     private bool won;
+    private bool started;
+    private bool waveCleared;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void CreateGame()
@@ -29,14 +32,15 @@ public class GameBootstrap : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-        BuildWorld();
     }
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape) && !gameOver) paused = !paused;
-        Time.timeScale = paused || gameOver ? 0f : 1f;
+        if (!started) return;
+        if (Input.GetKeyDown(KeyCode.Escape) && !gameOver && !waveCleared) paused = !paused;
+        Time.timeScale = paused || gameOver || waveCleared ? 0f : 1f;
         if (gameOver && Input.GetKeyDown(KeyCode.R)) Restart();
+        if (waveCleared && Input.GetKeyDown(KeyCode.Space)) NextLevel();
         if (!gameOver && player == null)
         {
             PlayerLives--;
@@ -49,7 +53,7 @@ public class GameBootstrap : MonoBehaviour
                 foreach (var enemy in enemies) enemy.Target = player.transform;
             }
         }
-        if (!gameOver && enemies.Count == 0) { gameOver = true; won = true; }
+        if (!gameOver && !waveCleared && enemies.Count == 0) { waveCleared = true; won = true; }
     }
 
     private void BuildWorld()
@@ -178,15 +182,16 @@ public class GameBootstrap : MonoBehaviour
     private void OnGUI()
     {
         if (hudStyle == null) { hudStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } }; titleStyle = new GUIStyle(hudStyle) { fontSize = 38, alignment = TextAnchor.MiddleCenter }; }
-        GUI.Box(new Rect(14, 14, 390, 92), GUIContent.none);
-        GUI.Label(new Rect(28, 22, 370, 30), $"坦克大战   分数: {Score}", hudStyle);
+        if (!started) { GUI.Box(new Rect(Screen.width/2-220,Screen.height/2-150,440,300), GUIContent.none); GUI.Label(new Rect(Screen.width/2-200,Screen.height/2-120,400,60), "坦 克 大 战", titleStyle); if (GUI.Button(new Rect(Screen.width/2-100,Screen.height/2-25,200,50), "开始游戏")) StartGame(); GUI.Label(new Rect(Screen.width/2-180,Screen.height/2+45,360,60), "WASD 移动  鼠标瞄准\n左键射击  ESC 暂停", hudStyle); return; }
+        GUI.Box(new Rect(14, 14, 420, 124), GUIContent.none);
+        GUI.Label(new Rect(28, 22, 370, 30), $"坦克大战  第 {Level} 关  分数: {Score}", hudStyle);
         GUI.Label(new Rect(28, 55, 370, 30), $"生命: {PlayerLives}   装甲: {Mathf.Max(0,PlayerHealth)}   敌军: {enemies.Count}", hudStyle);
         GUI.Label(new Rect(14, Screen.height - 38, 700, 28), "WASD 移动  |  鼠标瞄准  |  左键开火  |  ESC 暂停", hudStyle);
-        if (paused || gameOver)
+        if (paused || gameOver || waveCleared)
         {
             GUI.Box(new Rect(Screen.width/2-210, Screen.height/2-100, 420, 200), "");
-            GUI.Label(new Rect(Screen.width/2-190, Screen.height/2-78, 380, 55), paused ? "游戏暂停" : (won ? "胜利！战场已清空" : "游戏结束"), titleStyle);
-            GUI.Label(new Rect(Screen.width/2-170, Screen.height/2-15, 340, 35), "按 R 重新开始", hudStyle);
+            GUI.Label(new Rect(Screen.width/2-190, Screen.height/2-78, 380, 55), paused ? "游戏暂停" : (gameOver ? "游戏结束" : "本关胜利！"), titleStyle);
+            GUI.Label(new Rect(Screen.width/2-170, Screen.height/2-15, 340, 35), gameOver ? "按 R 重新开始" : "按 SPACE 进入下一关", hudStyle);
         }
     }
 }
