@@ -60,28 +60,20 @@ public class TankController : MonoBehaviour
         mousePosition.y = Mathf.Clamp(mousePosition.y, view.yMin, view.yMax);
 
         Ray ray = aimCamera.ScreenPointToRay(mousePosition);
-        Vector3 direction = Vector3.zero;
 
-        // Preferred path: intersect the ray with the horizontal arena plane.
-        Plane ground = new Plane(Vector3.up, Vector3.zero);
-        if (ground.Raycast(ray, out float distance) && distance >= 0f)
-        {
-            Vector3 point = ray.GetPoint(distance);
-            direction = point - Turret.position;
-            direction.y = 0f;
-        }
+        // Intersect the mouse ray with a horizontal plane through the turret
+        // pivot. Calculate yaw from the resulting world-space direction so
+        // the barrel can point to any heading from 0 to 360 degrees.
+        Plane aimPlane = new Plane(Vector3.up, Turret.position);
+        if (!aimPlane.Raycast(ray, out float distance) || distance < 0f) return;
 
-        // Fallback for a parallel/behind-camera ray: use the ray's horizontal
-        // direction at a fixed distance instead of leaving aim stuck.
-        if (direction.sqrMagnitude < 0.01f)
-        {
-            direction = Vector3.ProjectOnPlane(ray.direction, Vector3.up);
-            if (Vector3.Dot(direction, aimCamera.transform.forward) < 0f)
-                direction = -direction;
-        }
+        Vector3 point = ray.GetPoint(distance);
+        Vector3 direction = point - Turret.position;
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.0001f) return;
 
-        if (direction.sqrMagnitude > 0.01f)
-            Turret.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+        float yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+        Turret.rotation = Quaternion.Euler(0f, yaw, 0f);
     }
 
     public void AimAt(Vector3 point)
