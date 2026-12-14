@@ -1,0 +1,67 @@
+using UnityEngine;
+
+public class TankController : MonoBehaviour
+{
+    public Transform Turret;
+    public bool IsPlayer;
+    public Color BodyColor;
+    public float MoveSpeed = 4.2f;
+    public float FireCooldown = .55f;
+    private float nextFire;
+
+    private void Update()
+    {
+        if (!IsPlayer) return;
+        float x = 0, z = 0;
+        if (Input.GetKey(KeyCode.W)) z += 1;
+        if (Input.GetKey(KeyCode.S)) z -= 1;
+        if (Input.GetKey(KeyCode.A)) x -= 1;
+        if (Input.GetKey(KeyCode.D)) x += 1;
+        Vector3 move = new Vector3(x,0,z).normalized;
+        if (move.sqrMagnitude > .01f)
+        {
+            transform.position += move * MoveSpeed * Time.deltaTime;
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(move), 12f * Time.deltaTime);
+        }
+        AimAtMouse();
+        if (Input.GetMouseButton(0) && Time.time >= nextFire) Fire();
+    }
+
+    private void AimAtMouse()
+    {
+        if (Camera.main == null || Turret == null) return;
+        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+        Plane ground = new Plane(Vector3.up, Vector3.zero);
+        if (ground.Raycast(ray, out float distance))
+        {
+            Vector3 point = ray.GetPoint(distance);
+            Vector3 direction = point - Turret.position;
+            direction.y = 0;
+            if (direction.sqrMagnitude > .1f) Turret.rotation = Quaternion.LookRotation(direction);
+        }
+    }
+
+    public void AimAt(Vector3 point)
+    {
+        if (Turret == null) return;
+        Vector3 d = point - Turret.position; d.y = 0;
+        if (d.sqrMagnitude > .1f) Turret.rotation = Quaternion.LookRotation(d);
+    }
+
+    public void Fire()
+    {
+        if (Time.time < nextFire) return;
+        nextFire = Time.time + FireCooldown;
+        Vector3 direction = Turret != null ? Turret.forward : transform.forward;
+        Vector3 start = (Turret != null ? Turret.position : transform.position) + direction * .95f + Vector3.up * .12f;
+        var shot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        shot.name = "Tank Shell";
+        shot.transform.position = start;
+        shot.transform.localScale = Vector3.one * .24f;
+        shot.GetComponent<Renderer>().material.color = new Color(1f,.78f,.22f);
+        var col = shot.GetComponent<Collider>(); Destroy(col);
+        var projectile = shot.AddComponent<TankProjectile>();
+        projectile.Direction = direction.normalized;
+        projectile.OwnerIsPlayer = IsPlayer;
+    }
+}
