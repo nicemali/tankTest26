@@ -84,14 +84,7 @@ public class GameBootstrap : MonoBehaviour
         foreach (var p in wallPositions) MakeBlock(p, Vector3.one, new Color(0.68f, 0.42f, 0.23f));
 
         player = CreateTank(new Vector3(0, 0.55f, -7), new Color(0.22f, 0.78f, 0.38f), true).GetComponent<TankController>();
-        Vector3[] spawns = { new Vector3(-7,.55f,7), new Vector3(7,.55f,7), new Vector3(-7,.55f,0), new Vector3(7,.55f,0), new Vector3(0,.55f,8) };
-        for (int i = 0; i < spawns.Length; i++)
-        {
-            var enemy = CreateTank(spawns[i], new Color(0.78f, 0.22f, 0.18f), false);
-            var ai = enemy.AddComponent<EnemyTankAI>();
-            ai.Target = player.transform;
-            enemies.Add(ai);
-        }
+        SpawnEnemies();
 
         var cameraObject = new GameObject("Isometric Camera");
         cameraObject.tag = "MainCamera";
@@ -157,7 +150,62 @@ public class GameBootstrap : MonoBehaviour
     public void EnemyDestroyed(EnemyTankAI enemy)
     {
         enemies.Remove(enemy);
-        Score += 100;
+        Score += enemy.ScoreValue;
+        if (Random.value < .22f) SpawnPickup(enemy.transform.position);
+    }
+
+    private void SpawnEnemies()
+    {
+        int count = Mathf.Min(5 + (Level - 1) * 2, 15);
+        Vector3[] pads = { new Vector3(-7,.55f,7), new Vector3(7,.55f,7), new Vector3(-7,.55f,0), new Vector3(7,.55f,0), new Vector3(0,.55f,8), new Vector3(-2,.55f,8), new Vector3(2,.55f,8) };
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 pos = pads[i % pads.Length];
+            var enemy = CreateTank(pos, new Color(.78f,.22f,.18f), false);
+            var ai = enemy.AddComponent<EnemyTankAI>();
+            ai.Target = player.transform;
+            int kind = Level >= 3 && i % 5 == 0 ? 2 : (Level >= 2 && i % 3 == 0 ? 1 : 0);
+            ai.Configure(kind, Level);
+            enemies.Add(ai);
+        }
+    }
+
+    private void SpawnPickup(Vector3 position)
+    {
+        var pickup = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        pickup.name = "Supply Pickup";
+        pickup.transform.position = position + Vector3.up * .35f;
+        pickup.transform.localScale = Vector3.one * .48f;
+        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        pickup.GetComponent<Renderer>().material = new Material(shader);
+        pickup.GetComponent<Renderer>().material.color = new Color(.2f,.85f,1f);
+        Destroy(pickup.GetComponent<Collider>());
+        pickup.AddComponent<SupplyPickup>();
+    }
+
+    public void CollectPickup()
+    {
+        PlayerHealth = Mathf.Min(3, PlayerHealth + 1);
+        if (PlayerHealth == 3 && PlayerLives < 5) PlayerLives++;
+        Score += 50;
+    }
+
+    private void StartGame()
+    {
+        started = true;
+        Level = 1; Score = 0; PlayerLives = 3; PlayerHealth = 3;
+        BuildWorld();
+    }
+
+    private void NextLevel()
+    {
+        Level++;
+        waveCleared = false; won = false; paused = false;
+        PlayerHealth = Mathf.Min(3, PlayerHealth + 1);
+        player.transform.position = new Vector3(0,.55f,-7);
+        SpawnEnemies();
+        Time.timeScale = 1f;
     }
 
     public void PlayerHit()
@@ -169,14 +217,13 @@ public class GameBootstrap : MonoBehaviour
     private void Restart()
     {
         Time.timeScale = 1f;
-        paused = false; gameOver = false; won = false; Score = 0; PlayerLives = 3; PlayerHealth = 3;
+        paused = false; gameOver = false; won = false; waveCleared = false; Score = 0; PlayerLives = 3; PlayerHealth = 3; Level = 1;
         foreach (var enemy in FindObjectsOfType<EnemyTankAI>()) Destroy(enemy.gameObject);
         enemies.Clear();
         if (player != null) Destroy(player.gameObject);
         player = CreateTank(new Vector3(0,.55f,-7), new Color(.22f,.78f,.38f), true).GetComponent<TankController>();
         if (cameraFollow != null) cameraFollow.Target = player.transform;
-        Vector3[] spawns = { new Vector3(-7,.55f,7), new Vector3(7,.55f,7), new Vector3(-7,.55f,0), new Vector3(7,.55f,0), new Vector3(0,.55f,8) };
-        foreach (var p in spawns) { var e = CreateTank(p,new Color(.78f,.22f,.18f),false); var ai=e.AddComponent<EnemyTankAI>(); ai.Target=player.transform; enemies.Add(ai); }
+        SpawnEnemies();
     }
 
     private void OnGUI()
