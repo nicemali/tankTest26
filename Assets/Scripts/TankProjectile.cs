@@ -4,14 +4,18 @@ public class TankProjectile : MonoBehaviour
 {
     public Vector3 Direction;
     public bool OwnerIsPlayer;
+    public Transform Owner;
     public float Speed = 13f;
     private float life = 3f;
 
     private void Update()
     {
         float step = Speed * Time.deltaTime;
-        if (Physics.Raycast(transform.position, Direction, out RaycastHit hit, step))
+        RaycastHit[] hits = Physics.RaycastAll(transform.position, Direction, step);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        foreach (var hit in hits)
         {
+            if (Owner != null && (hit.collider.transform == Owner || hit.collider.transform.IsChildOf(Owner))) continue;
             var enemy = hit.collider.GetComponentInParent<EnemyTankAI>();
             var player = hit.collider.GetComponentInParent<TankController>();
             if (OwnerIsPlayer && enemy != null) enemy.TakeHit();
