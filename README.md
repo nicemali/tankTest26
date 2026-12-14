@@ -1,25 +1,34 @@
 # 坦克大战 (Tank Battle)
 
-A classic-inspired 2.5D tank combat game for Windows, built with Unity 6.
+A classic-inspired 2.5D tank combat prototype for Windows, built with Unity 6.
 
 ## Current prototype
-- Runtime-generated isometric-style battlefield and tank models (no paid assets required).
-- Single-player survival/clear-the-enemies mode with basic enemy AI.
-- Keyboard movement, turret aiming, shooting, health, lives, and restart.
-- Local two-player controls are planned as the next milestone; online/LAN multiplayer follows after the core gameplay is stable.
+- Runtime-generated angled/orthographic battlefield and stylized tank models.
+- Single-player battle against five basic AI tanks.
+- Keyboard movement, mouse turret aiming, firing, hit points, lives, score, pause and restart.
+- Brick obstacles take two hits before breaking; impact sparks and debris-style effects are generated at runtime.
+- Camera follows the player and tracks respawns.
+- Built from Unity primitives and scripts; no external art assets are required.
+
+## Controls
+- WASD: move
+- Mouse: aim turret
+- Left mouse button: fire
+- Esc: pause/resume
+- R: restart after game over
 
 ## Requirements
 - Unity 6 (6000.0 or newer)
 - Windows 10/11
-- Visual Studio or another C# editor (optional)
-
-## Controls
-- Player 1: WASD to move, mouse to aim, left mouse button to fire.
-- Esc: pause/resume.
-- R: restart after game over.
 
 ## Open the project
-Open this repository's root folder in Unity Hub. Unity will import assets and generate the solution files.
+Clone or download this repository, then open its root folder in Unity Hub. Unity will import assets and generate the solution files.
 
-## Development
-The first milestone uses Unity primitives and procedural level generation so the project is immediately playable without external art assets.
+## Roadmap
+1. Add level progression, varied enemy classes and power-ups.
+2. Add sound, music, polished animation and a proper title/menu screen.
+3. Add local two-player mode.
+4. Add LAN/online multiplayer.
+5. Configure and verify a Windows build.
+
+> This is an early prototype. It has not yet been compiled or play-tested in the Unity Editor. Multiplayer and a distributable Windows build are not implemented yet.
