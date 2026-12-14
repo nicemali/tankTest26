@@ -1,0 +1,183 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+public class GameBootstrap : MonoBehaviour
+{
+    public static GameBootstrap Instance { get; private set; }
+    public int EnemiesRemaining => enemies.Count;
+    public int PlayerLives { get; private set; } = 3;
+    public int PlayerHealth { get; private set; } = 3;
+    public int Score { get; private set; }
+
+    private readonly List<EnemyTankAI> enemies = new List<EnemyTankAI>();
+    private TankController player;
+    private GUIStyle hudStyle;
+    private GUIStyle titleStyle;
+    private bool paused;
+    private bool gameOver;
+    private bool won;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void CreateGame()
+    {
+        if (FindObjectOfType<GameBootstrap>() == null)
+            new GameObject("GameBootstrap").AddComponent<GameBootstrap>();
+    }
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+        BuildWorld();
+    }
+
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape) && !gameOver) paused = !paused;
+        Time.timeScale = paused || gameOver ? 0f : 1f;
+        if (gameOver && Input.GetKeyDown(KeyCode.R)) Restart();
+        if (!gameOver && player == null)
+        {
+            PlayerLives--;
+            if (PlayerLives <= 0) { gameOver = true; won = false; }
+            else
+            {
+                PlayerHealth = 3;
+                player = CreateTank(new Vector3(0, 0.55f, -7), new Color(0.22f, 0.78f, 0.38f), true).GetComponent<TankController>();
+            }
+        }
+        if (!gameOver && enemies.Count == 0) { gameOver = true; won = true; }
+    }
+
+    private void BuildWorld()
+    {
+        RenderSettings.ambientLight = new Color(0.72f, 0.76f, 0.82f);
+        var lightObject = new GameObject("Sun");
+        var sun = lightObject.AddComponent<Light>();
+        sun.type = LightType.Directional;
+        sun.intensity = 1.25f;
+        lightObject.transform.rotation = Quaternion.Euler(50, -35, 0);
+
+        MakePrimitive(PrimitiveType.Plane, "Arena", new Vector3(0, 0, 0), new Vector3(2, 1, 2), new Color(0.28f, 0.43f, 0.24f));
+        for (int x = -10; x <= 10; x++)
+        {
+            MakeBlock(new Vector3(x, 0.55f, -10), new Vector3(1, 1.1f, 1), new Color(0.55f, 0.34f, 0.2f));
+            MakeBlock(new Vector3(x, 0.55f, 10), new Vector3(1, 1.1f, 1), new Color(0.55f, 0.34f, 0.2f));
+        }
+        for (int z = -9; z <= 9; z++)
+        {
+            MakeBlock(new Vector3(-10, 0.55f, z), new Vector3(1, 1.1f, 1), new Color(0.55f, 0.34f, 0.2f));
+            MakeBlock(new Vector3(10, 0.55f, z), new Vector3(1, 1.1f, 1), new Color(0.55f, 0.34f, 0.2f));
+        }
+
+        Vector3[] wallPositions = {
+            new Vector3(-4, .55f, -3), new Vector3(-3, .55f, -3), new Vector3(3, .55f, -3), new Vector3(4, .55f, -3),
+            new Vector3(-4, .55f, 2), new Vector3(4, .55f, 2), new Vector3(-1, .55f, 5), new Vector3(0, .55f, 5), new Vector3(1, .55f, 5)
+        };
+        foreach (var p in wallPositions) MakeBlock(p, Vector3.one, new Color(0.68f, 0.42f, 0.23f));
+
+        player = CreateTank(new Vector3(0, 0.55f, -7), new Color(0.22f, 0.78f, 0.38f), true).GetComponent<TankController>();
+        Vector3[] spawns = { new Vector3(-7,.55f,7), new Vector3(7,.55f,7), new Vector3(-7,.55f,0), new Vector3(7,.55f,0), new Vector3(0,.55f,8) };
+        for (int i = 0; i < spawns.Length; i++)
+        {
+            var enemy = CreateTank(spawns[i], new Color(0.78f, 0.22f, 0.18f), false);
+            var ai = enemy.AddComponent<EnemyTankAI>();
+            ai.Target = player.transform;
+            enemies.Add(ai);
+        }
+
+        var cameraObject = new GameObject("Isometric Camera");
+        var cam = cameraObject.AddComponent<Camera>();
+        cam.orthographic = true;
+        cam.orthographicSize = 13;
+        cam.transform.position = new Vector3(0, 17, -18);
+        cam.transform.rotation = Quaternion.Euler(42, 0, 0);
+        cam.backgroundColor = new Color(0.08f, 0.1f, 0.12f);
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cameraObject.AddComponent<CameraFollow>().Target = player.transform;
+    }
+
+    private GameObject CreateTank(Vector3 position, Color color, bool isPlayer)
+    {
+        var root = new GameObject(isPlayer ? "Player Tank" : "Enemy Tank");
+        root.transform.position = position;
+        var body = MakePrimitive(PrimitiveType.Cube, "Armored Hull", position, new Vector3(1.15f, .48f, 1.5f), color);
+        body.transform.SetParent(root.transform, true);
+        body.transform.localPosition = new Vector3(0, 0, 0);
+        var leftTrack = MakePrimitive(PrimitiveType.Cube, "Left Track", position, new Vector3(.24f,.42f,1.62f), new Color(.12f,.13f,.12f));
+        leftTrack.transform.SetParent(root.transform, true); leftTrack.transform.localPosition = new Vector3(-.68f,-.03f,0);
+        var rightTrack = MakePrimitive(PrimitiveType.Cube, "Right Track", position, new Vector3(.24f,.42f,1.62f), new Color(.12f,.13f,.12f));
+        rightTrack.transform.SetParent(root.transform, true); rightTrack.transform.localPosition = new Vector3(.68f,-.03f,0);
+        var turret = new GameObject("Rotating Turret");
+        turret.transform.SetParent(root.transform, false);
+        turret.transform.localPosition = new Vector3(0,.32f,0);
+        var dome = MakePrimitive(PrimitiveType.Cylinder, "Turret", position, new Vector3(.72f,.22f,.72f), color);
+        dome.transform.SetParent(turret.transform, false); dome.transform.localPosition = Vector3.zero;
+        var barrel = MakePrimitive(PrimitiveType.Cube, "Cannon", position, new Vector3(.18f,.18f,.95f), new Color(.16f,.17f,.16f));
+        barrel.transform.SetParent(turret.transform, false); barrel.transform.localPosition = new Vector3(0,0,.67f);
+        var collider = root.AddComponent<BoxCollider>();
+        collider.size = new Vector3(1.55f,.8f,1.8f);
+        var motor = root.AddComponent<TankController>();
+        motor.Turret = turret.transform;
+        motor.IsPlayer = isPlayer;
+        motor.BodyColor = color;
+        return root;
+    }
+
+    private GameObject MakeBlock(Vector3 pos, Vector3 scale, Color color)
+    {
+        var obj = MakePrimitive(PrimitiveType.Cube, "Brick Wall", pos, scale, color);
+        return obj;
+    }
+
+    private GameObject MakePrimitive(PrimitiveType type, string name, Vector3 pos, Vector3 scale, Color color)
+    {
+        var obj = GameObject.CreatePrimitive(type);
+        obj.name = name;
+        obj.transform.position = pos;
+        obj.transform.localScale = scale;
+        var renderer = obj.GetComponent<Renderer>();
+        renderer.material = new Material(Shader.Find("Standard"));
+        renderer.material.color = color;
+        return obj;
+    }
+
+    public void EnemyDestroyed(EnemyTankAI enemy)
+    {
+        enemies.Remove(enemy);
+        Score += 100;
+    }
+
+    public void PlayerHit()
+    {
+        PlayerHealth--;
+        if (PlayerHealth <= 0 && player != null) { Destroy(player.gameObject); player = null; }
+    }
+
+    private void Restart()
+    {
+        Time.timeScale = 1f;
+        paused = false; gameOver = false; won = false; Score = 0; PlayerLives = 3; PlayerHealth = 3;
+        foreach (var enemy in FindObjectsOfType<EnemyTankAI>()) Destroy(enemy.gameObject);
+        enemies.Clear();
+        if (player != null) Destroy(player.gameObject);
+        player = CreateTank(new Vector3(0,.55f,-7), new Color(.22f,.78f,.38f), true).GetComponent<TankController>();
+        Vector3[] spawns = { new Vector3(-7,.55f,7), new Vector3(7,.55f,7), new Vector3(-7,.55f,0), new Vector3(7,.55f,0), new Vector3(0,.55f,8) };
+        foreach (var p in spawns) { var e = CreateTank(p,new Color(.78f,.22f,.18f),false); var ai=e.AddComponent<EnemyTankAI>(); ai.Target=player.transform; enemies.Add(ai); }
+    }
+
+    private void OnGUI()
+    {
+        if (hudStyle == null) { hudStyle = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } }; titleStyle = new GUIStyle(hudStyle) { fontSize = 38, alignment = TextAnchor.MiddleCenter }; }
+        GUI.Box(new Rect(14, 14, 390, 92), GUIContent.none);
+        GUI.Label(new Rect(28, 22, 370, 30), $"坦克大战   分数: {Score}", hudStyle);
+        GUI.Label(new Rect(28, 55, 370, 30), $"生命: {PlayerLives}   装甲: {Mathf.Max(0,PlayerHealth)}   敌军: {enemies.Count}", hudStyle);
+        GUI.Label(new Rect(14, Screen.height - 38, 700, 28), "WASD 移动  |  鼠标瞄准  |  左键开火  |  ESC 暂停", hudStyle);
+        if (paused || gameOver)
+        {
+            GUI.Box(new Rect(Screen.width/2-210, Screen.height/2-100, 420, 200), "");
+            GUI.Label(new Rect(Screen.width/2-190, Screen.height/2-78, 380, 55), paused ? "游戏暂停" : (won ? "胜利！战场已清空" : "游戏结束"), titleStyle);
+            GUI.Label(new Rect(Screen.width/2-170, Screen.height/2-15, 340, 35), "按 R 重新开始", hudStyle);
+        }
+    }
+}
