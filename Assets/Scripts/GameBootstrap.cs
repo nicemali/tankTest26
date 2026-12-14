@@ -11,6 +11,7 @@ public class GameBootstrap : MonoBehaviour
 
     private readonly List<EnemyTankAI> enemies = new List<EnemyTankAI>();
     private TankController player;
+    private CameraFollow cameraFollow;
     private GUIStyle hudStyle;
     private GUIStyle titleStyle;
     private bool paused;
@@ -44,6 +45,8 @@ public class GameBootstrap : MonoBehaviour
             {
                 PlayerHealth = 3;
                 player = CreateTank(new Vector3(0, 0.55f, -7), new Color(0.22f, 0.78f, 0.38f), true).GetComponent<TankController>();
+                if (cameraFollow != null) cameraFollow.Target = player.transform;
+                foreach (var enemy in enemies) enemy.Target = player.transform;
             }
         }
         if (!gameOver && enemies.Count == 0) { gameOver = true; won = true; }
@@ -95,7 +98,8 @@ public class GameBootstrap : MonoBehaviour
         cam.transform.rotation = Quaternion.Euler(42, 0, 0);
         cam.backgroundColor = new Color(0.08f, 0.1f, 0.12f);
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cameraObject.AddComponent<CameraFollow>().Target = player.transform;
+        cameraFollow = cameraObject.AddComponent<CameraFollow>();
+        cameraFollow.Target = player.transform;
     }
 
     private GameObject CreateTank(Vector3 position, Color color, bool isPlayer)
@@ -128,6 +132,7 @@ public class GameBootstrap : MonoBehaviour
     private GameObject MakeBlock(Vector3 pos, Vector3 scale, Color color)
     {
         var obj = MakePrimitive(PrimitiveType.Cube, "Brick Wall", pos, scale, color);
+        obj.AddComponent<WallBlock>();
         return obj;
     }
 
@@ -165,6 +170,7 @@ public class GameBootstrap : MonoBehaviour
         enemies.Clear();
         if (player != null) Destroy(player.gameObject);
         player = CreateTank(new Vector3(0,.55f,-7), new Color(.22f,.78f,.38f), true).GetComponent<TankController>();
+        if (cameraFollow != null) cameraFollow.Target = player.transform;
         Vector3[] spawns = { new Vector3(-7,.55f,7), new Vector3(7,.55f,7), new Vector3(-7,.55f,0), new Vector3(7,.55f,0), new Vector3(0,.55f,8) };
         foreach (var p in spawns) { var e = CreateTank(p,new Color(.78f,.22f,.18f),false); var ai=e.AddComponent<EnemyTankAI>(); ai.Target=player.transform; enemies.Add(ai); }
     }
