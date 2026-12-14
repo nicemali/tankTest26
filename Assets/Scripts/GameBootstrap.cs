@@ -189,6 +189,7 @@ public class GameBootstrap : MonoBehaviour
         PlayerHealth = Mathf.Min(3, PlayerHealth + 1);
         if (PlayerHealth == 3 && PlayerLives < 5) PlayerLives++;
         Score += 50;
+        if (player != null) player.ApplySpeedBoost(5f);
     }
 
     private void StartGame()
