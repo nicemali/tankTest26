@@ -20,7 +20,10 @@ public class TankController : MonoBehaviour
         Vector3 move = new Vector3(x,0,z).normalized;
         if (move.sqrMagnitude > .01f)
         {
-            transform.position += move * MoveSpeed * Time.deltaTime;
+            float distance = MoveSpeed * Time.deltaTime;
+            Vector3 origin = transform.position + Vector3.up * .25f;
+            if (!Physics.SphereCast(origin, .48f, move, out RaycastHit block, distance + .12f))
+                transform.position += move * distance;
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(move), 12f * Time.deltaTime);
         }
         AimAtMouse();
