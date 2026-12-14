@@ -87,6 +87,7 @@ public class GameBootstrap : MonoBehaviour
         }
 
         var cameraObject = new GameObject("Isometric Camera");
+        cameraObject.tag = "MainCamera";
         var cam = cameraObject.AddComponent<Camera>();
         cam.orthographic = true;
         cam.orthographicSize = 13;
@@ -137,7 +138,9 @@ public class GameBootstrap : MonoBehaviour
         obj.transform.position = pos;
         obj.transform.localScale = scale;
         var renderer = obj.GetComponent<Renderer>();
-        renderer.material = new Material(Shader.Find("Standard"));
+        var shader = Shader.Find("Universal Render Pipeline/Lit");
+        if (shader == null) shader = Shader.Find("Standard");
+        renderer.material = new Material(shader);
         renderer.material.color = color;
         return obj;
     }
