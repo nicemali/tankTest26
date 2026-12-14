@@ -69,5 +69,6 @@ public class TankController : MonoBehaviour
         var projectile = shot.AddComponent<TankProjectile>();
         projectile.Direction = direction.normalized;
         projectile.OwnerIsPlayer = IsPlayer;
+        projectile.Owner = transform;
     }
 }
