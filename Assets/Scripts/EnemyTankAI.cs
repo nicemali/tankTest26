@@ -42,10 +42,36 @@ public class EnemyTankAI : MonoBehaviour
             thinkTimer = Random.Range(.8f, 1.8f);
             roamDirection = toTarget.magnitude < 7f ? Vector3.Cross(toTarget.normalized, Vector3.up) * (Random.value > .5f ? 1 : -1) : toTarget.normalized;
         }
+        // Keep every enemy tank inside the arena. The outer wall blocks are centered
+        // at +/-10 with a 1-unit thickness; leave extra clearance for the tank hull.
+        const float arenaLimit = 8.65f;
+        Vector3 position = transform.position;
         Vector3 move = roamDirection;
-        if (Physics.Raycast(transform.position + Vector3.up*.3f, move, 1.1f)) move = -move;
-        transform.position += move * tank.MoveSpeed * Time.deltaTime;
-        if (move.sqrMagnitude > .01f) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(move), 5f*Time.deltaTime);
+
+        // Turn back toward the arena before reaching an edge. This also prevents
+        // diagonal movement from slipping past the thin wall-collision ray.
+        if (position.x > arenaLimit - 1f) move.x = Mathf.Min(move.x, -0.35f);
+        else if (position.x < -arenaLimit + 1f) move.x = Mathf.Max(move.x, 0.35f);
+        if (position.z > arenaLimit - 1f) move.z = Mathf.Min(move.z, -0.35f);
+        else if (position.z < -arenaLimit + 1f) move.z = Mathf.Max(move.z, 0.35f);
+
+        move.y = 0f;
+        if (move.sqrMagnitude < 0.01f) move = -position;
+        move.Normalize();
+
+        if (Physics.SphereCast(position + Vector3.up * .35f, .48f, move, out RaycastHit block, .85f))
+        {
+            move = Vector3.ProjectOnPlane(-move + Vector3.Cross(Vector3.up, move) * (Random.value > .5f ? 1f : -1f), Vector3.up).normalized;
+            thinkTimer = 0f;
+        }
+
+        position += move * tank.MoveSpeed * Time.deltaTime;
+        position.x = Mathf.Clamp(position.x, -arenaLimit, arenaLimit);
+        position.z = Mathf.Clamp(position.z, -arenaLimit, arenaLimit);
+        transform.position = position;
+
+        if (move.sqrMagnitude > .01f)
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(move), 5f * Time.deltaTime);
         tank.AimAt(Target.position);
         if (fireTimer <= 0 && toTarget.magnitude < 13f)
         {
