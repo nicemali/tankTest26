@@ -43,37 +43,47 @@ public class TankController : MonoBehaviour
     {
         if (Turret == null) return;
 
-        // Reacquire the camera if the scene camera was recreated (for example,
-        // after restarting the game). Never overwrite the turret with an invalid ray.
-        if (aimCamera == null)
+        // The arena camera is orthographic. A ray/ground-plane intersection
+        // fails for mouse positions above the camera horizon, which made the
+        // player's turret appear to stop responding in part of the screen.
+        // Convert the mouse position to a point in front of the camera instead;
+        // this works across the entire game view with an orthographic camera.
+        if (aimCamera == null || !aimCamera.isActiveAndEnabled)
         {
             aimCamera = Camera.main;
-            if (aimCamera == null) aimCamera = FindObjectOfType<Camera>();
+            if (aimCamera == null)
+            {
+                Camera[] cameras = FindObjectsOfType<Camera>();
+                foreach (Camera candidate in cameras)
+                {
+                    if (candidate != null && candidate.isActiveAndEnabled)
+                    {
+                        aimCamera = candidate;
+                        break;
+                    }
+                }
+            }
         }
         if (aimCamera == null) return;
 
         Vector3 mousePosition = Input.mousePosition;
-        // Keep the pointer on the game view so edge/out-of-window coordinates
-        // cannot produce an unusable screen ray.
         Rect view = aimCamera.pixelRect;
         mousePosition.x = Mathf.Clamp(mousePosition.x, view.xMin, view.xMax);
         mousePosition.y = Mathf.Clamp(mousePosition.y, view.yMin, view.yMax);
 
-        Ray ray = aimCamera.ScreenPointToRay(mousePosition);
+        float depth = Mathf.Max(20f, Vector3.Distance(aimCamera.transform.position, Turret.position) + 20f);
+        Vector3 screenPoint = aimCamera.ScreenToWorldPoint(
+            new Vector3(mousePosition.x, mousePosition.y, depth));
 
-        // Intersect the mouse ray with a horizontal plane through the turret
-        // pivot. Calculate yaw from the resulting world-space direction so
-        // the barrel can point to any heading from 0 to 360 degrees.
-        Plane aimPlane = new Plane(Vector3.up, Turret.position);
-        if (!aimPlane.Raycast(ray, out float distance) || distance < 0f) return;
-
-        Vector3 point = ray.GetPoint(distance);
-        Vector3 direction = point - Turret.position;
+        Vector3 direction = screenPoint - Turret.position;
         direction.y = 0f;
         if (direction.sqrMagnitude < 0.0001f) return;
 
-        float yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
-        Turret.rotation = Quaternion.Euler(0f, yaw, 0f);
+        float worldYaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+        // Turret is a child of the hull. Apply the desired world yaw as a local
+        // yaw relative to the hull, so hull steering never cancels mouse aiming.
+        float localYaw = worldYaw - transform.eulerAngles.y;
+        Turret.localRotation = Quaternion.Euler(0f, localYaw, 0f);
     }
 
     public void AimAt(Vector3 point)
