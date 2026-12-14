@@ -16,7 +16,12 @@ public class TankProjectile : MonoBehaviour
             var player = hit.collider.GetComponentInParent<TankController>();
             if (OwnerIsPlayer && enemy != null) enemy.TakeHit();
             else if (!OwnerIsPlayer && player != null && player.IsPlayer) GameBootstrap.Instance.PlayerHit();
-            else if (hit.collider.GetComponent<TankProjectile>() == null) { }
+            else
+            {
+                var wall = hit.collider.GetComponentInParent<WallBlock>();
+                if (wall != null) wall.TakeHit();
+                TankEffects.Burst(hit.point, hit.normal, OwnerIsPlayer ? new Color(1f,.72f,.2f) : new Color(.9f,.28f,.18f));
+            }
             Destroy(gameObject);
             return;
         }
