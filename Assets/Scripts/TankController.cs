@@ -8,10 +8,13 @@ public class TankController : MonoBehaviour
     public float MoveSpeed = 4.2f;
     public float FireCooldown = .55f;
     private float nextFire;
+    private float boostTimer;
+    public void ApplySpeedBoost(float seconds) { boostTimer = Mathf.Max(boostTimer, seconds); }
 
     private void Update()
     {
         if (!IsPlayer) return;
+        boostTimer = Mathf.Max(0, boostTimer - Time.deltaTime);
         float x = 0, z = 0;
         if (Input.GetKey(KeyCode.W)) z += 1;
         if (Input.GetKey(KeyCode.S)) z -= 1;
@@ -20,7 +23,7 @@ public class TankController : MonoBehaviour
         Vector3 move = new Vector3(x,0,z).normalized;
         if (move.sqrMagnitude > .01f)
         {
-            float distance = MoveSpeed * Time.deltaTime;
+            float distance = MoveSpeed * (boostTimer > 0 ? 1.55f : 1f) * Time.deltaTime;
             Vector3 origin = transform.position + Vector3.up * .25f;
             if (!Physics.SphereCast(origin, .48f, move, out RaycastHit block, distance + .12f))
                 transform.position += move * distance;
